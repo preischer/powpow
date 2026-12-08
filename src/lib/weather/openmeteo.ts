@@ -29,6 +29,7 @@ interface OpenMeteoRaw {
   timezone: string;
   daily: { time: string[] } & Partial<Record<(typeof DAILY)[number], (number | null)[]>>;
   hourly?: { time: string[]; freezing_level_height?: (number | null)[] };
+  hourly_units?: { freezing_level_height?: string };
 }
 
 export interface ForecastDay {
@@ -86,6 +87,8 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export function parseOpenMeteo(raw: OpenMeteoRaw, pastDays: number): ModelForecast {
   const d = raw.daily;
+  // With imperial units Open-Meteo already returns heights in feet; otherwise meters.
+  const fzToFt = raw.hourly_units?.freezing_level_height === "ft" ? 1 : 3.28084;
   const freezeByDate = new Map<string, number>();
   if (raw.hourly?.freezing_level_height) {
     raw.hourly.time.forEach((t, i) => {
@@ -111,7 +114,7 @@ export function parseOpenMeteo(raw: OpenMeteoRaw, pastDays: number): ModelForeca
       windMph: at("wind_speed_10m_max", i),
       gustMph: at("wind_gusts_10m_max", i),
       weatherCode: at("weather_code", i),
-      freezingLevelFt: fz == null ? null : Math.round(fz * 3.28084),
+      freezingLevelFt: fz == null ? null : Math.round(fz * fzToFt),
     };
   });
   return { timezone: raw.timezone, elevationFt: Math.round(raw.elevation * 3.28084), days };

@@ -48,6 +48,8 @@ describe("Open-Meteo", () => {
     expect(f.days[2].past).toBe(true);
     expect(f.days[3].past).toBe(false);
     expect(f.days[3].freezingLevelFt).toBe(5906);
+    // Live API with imperial units reports feet already (checked Dec 2026)
+    expect(parseOpenMeteo({ ...raw, hourly_units: { freezing_level_height: "ft" } }, 3).days[3].freezingLevelFt).toBe(1800);
     expect(f.days[6].snowIn).toBe(0);
     const s = summarize(f);
     expect(s.past72hIn).toBe(6);
