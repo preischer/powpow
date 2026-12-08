@@ -1,0 +1,19 @@
+# Firebase App Hosting settings: https://firebase.google.com/docs/app-hosting/configure
+runConfig:
+  minInstances: 0
+  maxInstances: 2
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 512
+
+env:
+  # Sent to NWS / SNOTEL / Open-Meteo, which ask apps to identify themselves.
+  - variable: POWPOW_USER_AGENT
+    value: powpow-ski-trip-planner (github.com/preischer/powpow)
+    availability: [RUNTIME]
+  # Optional paid Open-Meteo key, stored in Cloud Secret Manager, never in this repo:
+  #   npx firebase apphosting:secrets:set open-meteo-api-key
+  # then uncomment:
+  # - variable: OPEN_METEO_API_KEY
+  #   secret: open-meteo-api-key
+  #   availability: [RUNTIME]

@@ -1,0 +1,104 @@
+import Link from "next/link";
+import { getRadar } from "@/lib/weather";
+import { PASS_LABEL, Pass } from "@/lib/resorts";
+import { SnowBars } from "@/components/SnowBars";
+import { SourceError } from "@/components/SourceNote";
+import { fmtDate, inches } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+const SORTS = {
+  next7: { label: "Next 7 days", key: "next7dIn" },
+  next72: { label: "Next 72 h", key: "next72hIn" },
+  past72: { label: "Last 72 h", key: "past72hIn" },
+  next16: { label: "16 days", key: "next16dIn" },
+} as const;
+
+export default async function Home({ searchParams }: { searchParams: Promise<{ pass?: string; sort?: string }> }) {
+  const sp = await searchParams;
+  const pass = (sp.pass && sp.pass in PASS_LABEL ? sp.pass : "") as Pass | "";
+  const sort = (sp.sort && sp.sort in SORTS ? sp.sort : "next7") as keyof typeof SORTS;
+  const { rows, error } = await getRadar();
+  const filtered = rows
+    .filter((r) => !pass || r.resort.passes.includes(pass))
+    .sort((a, b) => (b.summary?.[SORTS[sort].key] ?? -1) - (a.summary?.[SORTS[sort].key] ?? -1));
+
+  const qs = (p: Record<string, string>) => {
+    const u = new URLSearchParams({ ...(pass ? { pass } : {}), ...(sort !== "next7" ? { sort } : {}), ...p });
+    for (const [k, v] of [...u.entries()]) if (!v) u.delete(k);
+    const s = u.toString();
+    return s ? `/?${s}` : "/";
+  };
+
+  return (
+    <div className="space-y-6">
+      <section>
+        <h1 className="text-4xl">Where&apos;s it dumping, partner?</h1>
+        <p className="muted mt-1 max-w-2xl">
+          Live snowfall forecasts for Mountain Collective resorts, Mt. Bachelor and the Colorado regulars, from public weather models. Spot a storm, start a trip, and let the crew vote.
+        </p>
+      </section>
+
+      {error && <SourceError source="Open-Meteo forecasts" error={error} />}
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="muted">Pass:</span>
+        {[["", "All"], ...Object.entries(PASS_LABEL)].map(([v, l]) => (
+          <Link key={v} href={qs({ pass: v })} className={`chip ${pass === v ? "!bg-sky-600 !text-white" : ""}`}>
+            {l}
+          </Link>
+        ))}
+        <span className="muted ml-4">Sort:</span>
+        {Object.entries(SORTS).map(([k, v]) => (
+          <Link key={k} href={qs({ sort: k === "next7" ? "" : k })} className={`chip ${sort === k ? "!bg-sky-600 !text-white" : ""}`}>
+            {v.label}
+          </Link>
+        ))}
+      </div>
+
+      <div className="card overflow-x-auto p-0">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="border-b border-slate-200 text-left text-xs text-slate-500 dark:border-slate-800">
+            <tr>
+              <th className="px-4 py-2 font-medium">Resort</th>
+              <th className="px-2 py-2 text-right font-medium">Last 72h</th>
+              <th className="px-2 py-2 text-right font-medium">Next 72h</th>
+              <th className="px-2 py-2 text-right font-medium">Next 7d</th>
+              <th className="w-56 px-4 py-2 font-medium">Daily snowfall (3 past · 16 ahead)</th>
+              <th className="px-2 py-2 font-medium">Biggest day</th>
+              <th className="px-4 py-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map(({ resort, forecast, summary }) => (
+              <tr key={resort.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
+                <td className="px-4 py-2">
+                  <Link href={`/resorts/${resort.id}`} className="font-medium hover:underline">
+                    {resort.name}
+                  </Link>
+                  <div className="text-xs text-slate-500">
+                    {resort.region}
+                    {resort.passes.length > 0 && " · " + resort.passes.map((p) => PASS_LABEL[p]).join(", ")}
+                  </div>
+                </td>
+                <td className="px-2 py-2 text-right tabular-nums text-slate-500">{inches(summary?.past72hIn)}</td>
+                <td className="px-2 py-2 text-right tabular-nums">{inches(summary?.next72hIn)}</td>
+                <td className="px-2 py-2 text-right text-base font-semibold tabular-nums">{inches(summary?.next7dIn)}</td>
+                <td className="px-4 py-2">{forecast ? <SnowBars days={forecast.days} height={32} minScaleIn={8} /> : <span className="text-xs text-slate-400">unavailable</span>}</td>
+                <td className="px-2 py-2 text-xs text-slate-600 dark:text-slate-300">{summary?.bestDay ? `${fmtDate(summary.bestDay.date)} · ${inches(summary.bestDay.snowIn)}` : "–"}</td>
+                <td className="px-4 py-2 text-right">
+                  <Link href={`/new?resorts=${resort.id}`} className="btn-ghost">
+                    Plan trip →
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-slate-500">
+        Snowfall is the Open-Meteo &ldquo;best match&rdquo; model blend at each resort&apos;s mid-mountain elevation, refreshed every 30 minutes. Open a resort for the official NWS forecast and measured SNOTEL snowpack.
+      </p>
+    </div>
+  );
+}
