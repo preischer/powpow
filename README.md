@@ -43,6 +43,11 @@ Each resort's own published status, cached in Firestore (`resortStatus/{id}`) an
 
 Gemini needs `GEMINI_API_KEY` (an App Hosting secret; optional `GEMINI_MODEL`). Without it, only the feed resorts show numbers and the rest link to their report. Pages render the cached reading; the browser then calls `POST /api/status` to refresh stale ones. Check live with `npm run check:status -- vail alta`.
 
+Resort pages also show **where** it's open: open runs per area and per difficulty, a run map (open runs in their difficulty color, lifts in rust when running) and a "season so far" chart of % open by day.
+
+- The run map draws OpenStreetMap geometry (via OpenSkiMap, ODbL) from `src/data/terrain/<id>.json`, built with `npm run fetch:terrain -- vail breckenridge`, and matches the resort's run names to it (`src/lib/status/match.ts`). Runs it can't place are listed under the map.
+- Each successful read saves one reading per resort per day to `resortStatusHistory/{id}/days/{date}`. The **Daily resort status** GitHub Action asks the live site to refresh every resort each morning so the chart has no gaps.
+
 The trip page turns this into a "likely open on your dates" chip: season dates first, today's terrain for trips within 10 days, and for trips further out it says what's open now instead of guessing a number.
 
 ## Running it

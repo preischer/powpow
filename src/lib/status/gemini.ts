@@ -51,6 +51,11 @@ const FIELDS = {
   closingDate: { type: ["string", "null"], description: "This season's planned closing date YYYY-MM-DD, if stated" },
   reportedAt: { type: ["string", "null"], description: "When the report was published, ISO 8601, if stated" },
   summary: { type: ["string", "null"], description: "At most two short sentences on what is open, in English" },
+  areas: {
+    type: ["array", "null"],
+    description: "Open/total runs per named area or mountain sector, only if the page lists them",
+    items: { type: "object", properties: { name: { type: "string" }, open: { type: "integer" }, total: { type: "integer" } }, required: ["name", "open", "total"] },
+  },
 } as const;
 
 const RULES = `Rules:
@@ -110,6 +115,12 @@ export function toStatus(resortId: string, x: Extracted, method: ResortStatus["m
     closingDate: isoDate(x.closingDate),
     reportedAt: typeof x.reportedAt === "string" ? x.reportedAt : null,
     summary: typeof x.summary === "string" ? x.summary.slice(0, 300) : null,
+    areas: Array.isArray(x.areas)
+      ? (x.areas as { name?: unknown; open?: unknown; total?: unknown }[])
+          .map((a) => ({ name: typeof a?.name === "string" ? a.name.slice(0, 60) : "", ...count(a?.open, a?.total) }))
+          .filter((a): a is { name: string; open: number; total: number } => !!a.name && typeof (a as { total?: number }).total === "number")
+          .slice(0, 30)
+      : null,
     checkedAt: new Date().toISOString(),
     method,
     sources,

@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "check:weather": "tsx scripts/check-weather.ts",
     "check:status": "tsx scripts/check-status.ts",
+    "fetch:terrain": "tsx scripts/fetch-terrain.ts",
     "test:unit": "vitest run --exclude tests/trips.test.ts",
     "dev:emulator": "firebase emulators:exec --only firestore --project demo-powpow \"next dev\""
   },

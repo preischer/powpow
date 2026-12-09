@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseVailFeed, summarizeVailFeed, liftOperating } from "@/lib/status/vail";
+import { difficultyOf, parseVailFeed, summarizeVailFeed, liftOperating } from "@/lib/status/vail";
 import { pageToContent, parseJsonLoose, toStatus } from "@/lib/status/gemini";
 import { tripOutlook } from "@/lib/status/outlook";
 import type { ResortStatus } from "@/lib/status/types";
@@ -29,6 +29,9 @@ describe("Vail Resorts terrain feed", () => {
     expect(liftOperating("Closed")).toBe(false);
     expect(liftOperating("OnHold")).toBe(true);
     expect(liftOperating(0)).toBe(false);
+  });
+  it("maps feed difficulties, including Extreme as double black", () => {
+    expect(["Green", "Blue", "Black", "DoubleBlack", "Extreme", "TerrainPark", "Unknown", 2].map(difficultyOf)).toEqual(["green", "blue", "black", "double", "double", "park", "other", "blue"]);
   });
   it("throws when the page has no feed", () => {
     expect(() => parseVailFeed("<html></html>")).toThrow();
