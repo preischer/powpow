@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { getRadar } from "@/lib/weather";
-import { PASS_LABEL, Pass } from "@/lib/resorts";
+import { getStatuses } from "@/lib/status";
+import { OpenBadge } from "@/components/ResortStatus";
+import { StatusRefresher } from "@/components/StatusRefresher";
+import { PASS_LABEL, Pass, RESORTS } from "@/lib/resorts";
 import { SnowBars } from "@/components/SnowBars";
 import { SourceError } from "@/components/SourceNote";
 import { fmtDate, inches } from "@/lib/format";
@@ -18,7 +21,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const sp = await searchParams;
   const pass = (sp.pass && sp.pass in PASS_LABEL ? sp.pass : "") as Pass | "";
   const sort = (sp.sort && sp.sort in SORTS ? sp.sort : "next7") as keyof typeof SORTS;
-  const { rows, error } = await getRadar();
+  const [{ rows, error }, statuses] = await Promise.all([getRadar(), getStatuses(RESORTS.map((r) => r.id))]);
   const filtered = rows
     .filter((r) => !pass || r.resort.passes.includes(pass))
     .sort((a, b) => (b.summary?.[SORTS[sort].key] ?? -1) - (a.summary?.[SORTS[sort].key] ?? -1));
@@ -66,6 +69,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
               <th className="px-2 py-2 text-right font-medium">Next 7d</th>
               <th className="w-56 px-4 py-2 font-medium">Daily snowfall (3 past · 16 ahead)</th>
               <th className="px-2 py-2 font-medium">Biggest day</th>
+              <th className="px-2 py-2 font-medium">Open now</th>
               <th className="px-4 py-2" />
             </tr>
           </thead>
@@ -86,6 +90,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
                 <td className="px-2 py-2 text-right text-base font-semibold tabular-nums">{inches(summary?.next7dIn)}</td>
                 <td className="px-4 py-2">{forecast ? <SnowBars days={forecast.days} height={32} minScaleIn={8} /> : <span className="text-xs text-slate-400">unavailable</span>}</td>
                 <td className="px-2 py-2 text-xs text-slate-600 dark:text-slate-300">{summary?.bestDay ? `${fmtDate(summary.bestDay.date)} · ${inches(summary.bestDay.snowIn)}` : "–"}</td>
+                <td className="px-2 py-2"><OpenBadge entry={statuses.byResort[resort.id]} website={resort.website} /></td>
                 <td className="px-4 py-2 text-right">
                   <Link href={`/new?resorts=${resort.id}`} className="btn-ghost">
                     Plan trip →
@@ -97,7 +102,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
         </table>
       </div>
       <p className="text-xs text-slate-500">
-        Snowfall is the Open-Meteo &ldquo;best match&rdquo; model blend at each resort&apos;s mid-mountain elevation, refreshed every 30 minutes. Open a resort for the official NWS forecast and measured SNOTEL snowpack.
+        <StatusRefresher ids={statuses.stale} />{" "}
+        Snowfall is the Open-Meteo &ldquo;best match&rdquo; model blend at each resort&apos;s mid-mountain elevation, refreshed every 30 minutes. Open a resort for the official NWS forecast, measured SNOTEL snowpack and its lift report. &ldquo;Open now&rdquo; comes from each resort&apos;s own report (read directly, or summarized by Gemini).
       </p>
     </div>
   );

@@ -5,6 +5,9 @@ import { getConditions, describeWeatherCode } from "@/lib/weather";
 import { SnowBars } from "@/components/SnowBars";
 import { SourceError } from "@/components/SourceNote";
 import { fmtDate, fmtDateTime, inches } from "@/lib/format";
+import { getStatuses } from "@/lib/status";
+import { StatusPanel } from "@/components/ResortStatus";
+import { StatusRefresher } from "@/components/StatusRefresher";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +25,8 @@ export default async function ResortPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const resort = getResort(id);
   if (!resort) notFound();
-  const c = await getConditions(resort);
+  const [c, statuses] = await Promise.all([getConditions(resort), getStatuses([resort.id])]);
+  const statusEntry = statuses.byResort[resort.id];
   const model = c.model.ok ? c.model.data : null;
   const nws = c.nws?.ok ? c.nws.data : null;
   const sno = c.snotel?.ok ? c.snotel.data : null;
@@ -55,6 +59,9 @@ export default async function ResortPage({ params }: { params: Promise<{ id: str
           <Stat label="Model snow, 16 days" value={inches(c.summary?.next16dIn)} />
         )}
       </div>
+
+      <StatusPanel entry={statusEntry} website={resort.website} />
+      <StatusRefresher ids={statuses.stale} />
 
       {model && (
         <section className="card">

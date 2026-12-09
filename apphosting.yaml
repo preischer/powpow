@@ -17,3 +17,9 @@ env:
   # - variable: OPEN_METEO_API_KEY
   #   secret: open-meteo-api-key
   #   availability: [RUNTIME]
+  # Gemini reads resort lift/terrain reports for resorts without a structured feed.
+  # Add GEMINI_API_KEY as a secret in the console (App Hosting > powpow > Settings > Environment),
+  # or here once the secret exists in Secret Manager:
+  # - variable: GEMINI_API_KEY
+  #   secret: gemini-api-key
+  #   availability: [RUNTIME]

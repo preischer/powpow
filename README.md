@@ -33,6 +33,18 @@ npm run check:weather                 # sample of resorts
 npm run check:weather -- vail alta    # specific resort ids (see src/lib/resorts.ts)
 ```
 
+## What's open (lift & terrain status)
+
+Each resort's own published status, cached in Firestore (`resortStatus/{id}`) and refreshed at most hourly (feeds) or every 3 hours (Gemini):
+
+- **Structured feeds, read directly:** Vail and Breckenridge embed `FR.TerrainStatusFeed` on their terrain page (every lift and trail). Beginner carpets don't count as lifts.
+- **Gemini reads the resort's page:** for resorts listed in `src/lib/status/sources.ts` (including POWDR's plain-text reports for Mt. Bachelor and Snowbird). Numbers Gemini returns are sanity-checked; anything not stated stays blank.
+- **Gemini + Google Search:** for resorts whose page is blocked or only renders in the browser. Sources are shown.
+
+Gemini needs `GEMINI_API_KEY` (an App Hosting secret; optional `GEMINI_MODEL`). Without it, only the feed resorts show numbers and the rest link to their report. Pages render the cached reading; the browser then calls `POST /api/status` to refresh stale ones. Check live with `npm run check:status -- vail alta`.
+
+The trip page turns this into a "likely open on your dates" chip: season dates first, today's terrain for trips within 10 days, and for trips further out it says what's open now instead of guessing a number.
+
 ## Running it
 
 ```bash
