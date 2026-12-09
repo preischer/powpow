@@ -5,6 +5,13 @@ import { getConditions, describeWeatherCode } from "@/lib/weather";
 import { SnowBars } from "@/components/SnowBars";
 import { SourceError } from "@/components/SourceNote";
 import { fmtDate, fmtDateTime, inches } from "@/lib/format";
+import { getStatuses } from "@/lib/status";
+import { StatusPanel } from "@/components/ResortStatus";
+import { StatusRefresher } from "@/components/StatusRefresher";
+import { Breakdown, RunMap } from "@/components/TerrainViz";
+import { SeasonChart } from "@/components/SeasonChart";
+import { buildRunMap, loadTerrain } from "@/lib/status/terrain";
+import { getSeasonHistory } from "@/lib/status/history";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +29,11 @@ export default async function ResortPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const resort = getResort(id);
   if (!resort) notFound();
-  const c = await getConditions(resort);
+  const [c, statuses] = await Promise.all([getConditions(resort), getStatuses([resort.id])]);
+  const statusEntry = statuses.byResort[resort.id];
+  const [terrain, history] = await Promise.all([loadTerrain(resort.id), getSeasonHistory(resort).catch(() => null)]);
+  const runMap = terrain ? buildRunMap(terrain, statusEntry.status) : null;
+  const hasBreakdown = !!(statusEntry.status?.areas?.length || statusEntry.status?.runs?.length);
   const model = c.model.ok ? c.model.data : null;
   const nws = c.nws?.ok ? c.nws.data : null;
   const sno = c.snotel?.ok ? c.snotel.data : null;
@@ -55,6 +66,24 @@ export default async function ResortPage({ params }: { params: Promise<{ id: str
           <Stat label="Model snow, 16 days" value={inches(c.summary?.next16dIn)} />
         )}
       </div>
+
+      <StatusPanel entry={statusEntry} website={resort.website} />
+      <StatusRefresher ids={statuses.stale} />
+
+      {(hasBreakdown || runMap) && statusEntry.status && (
+        <section className="card space-y-5">
+          <h2 className="h2">Where it&apos;s open</h2>
+          {hasBreakdown && <Breakdown status={statusEntry.status} />}
+          {runMap && terrain && <RunMap map={runMap} attribution={terrain.attribution} builtAt={terrain.builtAt} />}
+        </section>
+      )}
+
+      {history && (history.thisSeason.length > 0 || history.lastSeason.length > 0) && (
+        <section className="card">
+          <h2 className="h2">Season so far</h2>
+          <SeasonChart h={history} />
+        </section>
+      )}
 
       {model && (
         <section className="card">

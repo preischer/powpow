@@ -6,10 +6,14 @@ import { computeBalances, formatMoney } from "@/lib/money";
 import { daysUntil, fmtDate, inches } from "@/lib/format";
 import { SnowBars } from "@/components/SnowBars";
 import { SourceError } from "@/components/SourceNote";
+import type { Statuses } from "@/lib/status";
+import { tripOutlook } from "@/lib/status/outlook";
+import { OpenBadge, OutlookChip } from "@/components/ResortStatus";
+import { StatusRefresher } from "@/components/StatusRefresher";
 import { goNoGoAction, setResortsAction, updateTripAction } from "./actions";
 import { Deadline, Hidden, Section, nameOf } from "./ui";
 
-export function Overview({ code, bundle, me, radar }: { code: string; bundle: TripBundle; me: Member; radar: { rows: RadarRow[]; error: string | null } }) {
+export function Overview({ code, bundle, me, radar, statuses }: { code: string; bundle: TripBundle; me: Member; radar: { rows: RadarRow[]; error: string | null }; statuses: Statuses }) {
   const { trip, members, polls, bookings, expenses, payments } = bundle;
   const rows = radar.rows.filter((r) => trip.resortIds.includes(r.resort.id));
   const best = rows.reduce<RadarRow | null>((b, r) => ((r.summary?.next7dIn ?? 0) > (b?.summary?.next7dIn ?? 0) ? r : b), null);
@@ -35,6 +39,7 @@ export function Overview({ code, bundle, me, radar }: { code: string; bundle: Tr
         <Section title="Snow outlook for your resorts" action={<Link className="btn-ghost" href="/">All resorts →</Link>}>
           {radar.error && <SourceError source="Open-Meteo forecasts" error={radar.error} />}
           {rows.length === 0 && <p className="muted">No candidate resorts yet. Add some below.</p>}
+          <StatusRefresher ids={statuses.stale} />
           <div className="grid gap-3 sm:grid-cols-2">
             {rows.map(({ resort, forecast, summary }) => (
               <div key={resort.id} className={`rounded-lg border p-3 ${best?.resort.id === resort.id && (summary?.next7dIn ?? 0) > 0 ? "border-sky-400 ring-1 ring-sky-300" : "border-slate-200 dark:border-slate-800"}`}>
@@ -48,6 +53,12 @@ export function Overview({ code, bundle, me, radar }: { code: string; bundle: Tr
                   <span><span className="text-slate-500">fell 72h</span> <b className="tabular-nums">{inches(summary?.past72hIn)}</b></span>
                 </div>
                 <div className="mt-2">{forecast && <SnowBars days={forecast.days} height={36} minScaleIn={8} />}</div>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  {statuses.byResort[resort.id]?.status && (
+                    <OutlookChip outlook={tripOutlook(statuses.byResort[resort.id].status, trip.startDate, trip.endDate, { southern: resort.lat < 0 })} />
+                  )}
+                  <OpenBadge entry={statuses.byResort[resort.id]} website={resort.website} />
+                </div>
                 <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                   <span>{summary?.bestDay ? `Peak ${fmtDate(summary.bestDay.date)}: ${inches(summary.bestDay.snowIn)}` : "No big days in sight"}</span>
                   <form action={goNoGoAction}>

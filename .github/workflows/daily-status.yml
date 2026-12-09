@@ -1,0 +1,37 @@
+# Saves a daily "how much is open" reading for every resort, even on days nobody opens powpow,
+# so the season chart has no gaps. It asks the live site to refresh; the site reads the resorts.
+name: Daily resort status
+
+on:
+  schedule:
+    - cron: "30 15 * * *" # 15:30 UTC = 8:30 AM Mountain, after resorts post their morning reports
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://powpow--powpow-a27ce.us-east4.hosted.app
+    steps:
+      - name: Refresh resort statuses in small batches
+        run: |
+          set -u
+          batches=(
+            "mt-bachelor vail breckenridge arapahoe-basin loveland aspen-snowmass"
+            "alta snowbird snowbasin sugar-bowl sun-valley big-sky"
+            "grand-targhee jackson-hole taos sugarloaf sunday-river whiteface"
+            "lake-louise banff-sunshine marmot-basin panorama revelstoke sun-peaks"
+            "bromont le-massif chamonix megeve niseko valle-nevado"
+            "coronet-remarkables mt-buller"
+          )
+          fail=0
+          for b in "${batches[@]}"; do
+            ids=$(printf '"%s",' $b); ids="[${ids%,}]"
+            code=$(curl -s -o /tmp/out.json -w '%{http_code}' --max-time 170 -X POST "$SITE/api/status" -H 'Content-Type: application/json' -d "{\"ids\":$ids}")
+            echo "$b -> HTTP $code"
+            [ "$code" = 200 ] || fail=1
+          done
+          exit $fail
