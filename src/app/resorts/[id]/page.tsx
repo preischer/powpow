@@ -6,7 +6,7 @@ import { SnowBars } from "@/components/SnowBars";
 import { SourceError } from "@/components/SourceNote";
 import { fmtDate, fmtDateTime, inches } from "@/lib/format";
 import { getStatuses } from "@/lib/status";
-import { StatusPanel } from "@/components/ResortStatus";
+import { OpenBadge, StatusPanel } from "@/components/ResortStatus";
 import { StatusRefresher } from "@/components/StatusRefresher";
 import { Breakdown, RunMap } from "@/components/TerrainViz";
 import { SeasonChart } from "@/components/SeasonChart";
@@ -50,6 +50,7 @@ export default async function ResortPage({ params }: { params: Promise<{ id: str
             {resort.passes.length > 0 && ` · ${resort.passes.map((p) => PASS_LABEL[p]).join(", ")}`} ·{" "}
             <a className="underline" href={resort.website} target="_blank" rel="noreferrer">resort site</a>
           </p>
+          <div className="mt-2"><OpenBadge entry={statusEntry} website={resort.website} size="lg" /></div>
         </div>
         <Link href={`/new?resorts=${resort.id}`} className="btn">Start a trip here</Link>
       </div>

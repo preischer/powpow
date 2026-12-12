@@ -69,7 +69,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
               <th className="px-2 py-2 text-right font-medium">Next 7d</th>
               <th className="w-56 px-4 py-2 font-medium">Daily snowfall (3 past · 16 ahead)</th>
               <th className="px-2 py-2 font-medium">Biggest day</th>
-              <th className="px-2 py-2 font-medium">Open now</th>
+              <th className="px-2 py-2 font-medium">Terrain open</th>
               <th className="px-4 py-2" />
             </tr>
           </thead>
@@ -90,7 +90,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
                 <td className="px-2 py-2 text-right text-base font-semibold tabular-nums">{inches(summary?.next7dIn)}</td>
                 <td className="px-4 py-2">{forecast ? <SnowBars days={forecast.days} height={32} minScaleIn={8} /> : <span className="text-xs text-slate-400">unavailable</span>}</td>
                 <td className="px-2 py-2 text-xs text-slate-600 dark:text-slate-300">{summary?.bestDay ? `${fmtDate(summary.bestDay.date)} · ${inches(summary.bestDay.snowIn)}` : "–"}</td>
-                <td className="px-2 py-2"><OpenBadge entry={statuses.byResort[resort.id]} website={resort.website} /></td>
+                <td className="px-2 py-2"><OpenBadge entry={statuses.byResort[resort.id]} website={resort.website} size="table" /></td>
                 <td className="px-4 py-2 text-right">
                   <Link href={`/new?resorts=${resort.id}`} className="btn-ghost">
                     Plan trip →
@@ -103,7 +103,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       </div>
       <p className="text-xs text-slate-500">
         <StatusRefresher ids={statuses.stale} />{" "}
-        Snowfall is the Open-Meteo &ldquo;best match&rdquo; model blend at each resort&apos;s mid-mountain elevation, refreshed every 30 minutes. Open a resort for the official NWS forecast, measured SNOTEL snowpack and its lift report. &ldquo;Open now&rdquo; comes from each resort&apos;s own report (read directly, or summarized by Gemini).
+        Snowfall is the Open-Meteo &ldquo;best match&rdquo; model blend at each resort&apos;s mid-mountain elevation, refreshed every 30 minutes. Open a resort for the official NWS forecast, measured SNOTEL snowpack and its lift report. &ldquo;Terrain open&rdquo; comes from each resort&apos;s own report (read directly, or summarized by Gemini).
       </p>
     </div>
   );

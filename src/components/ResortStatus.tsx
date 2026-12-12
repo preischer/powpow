@@ -3,25 +3,41 @@ import type { ResortStatus } from "@/lib/status/types";
 import type { Outlook } from "@/lib/status/outlook";
 import { fmtDate } from "@/lib/format";
 
-const pctOf = (s: ResortStatus) => s.terrainPct ?? (s.lifts ? Math.round((s.lifts.open / s.lifts.total) * 100) : null);
 
-/** One-line "how much is open" for tables and cards. */
-export function OpenBadge({ entry, website }: { entry: StatusEntry | undefined; website: string }) {
+/**
+ * "% of terrain open" annotation for every resort: tables, cards and the resort header.
+ * Uses the resort's terrain % (or share of runs open); lifts are shown alongside, never as a stand-in.
+ */
+export function OpenBadge({ entry, website, size = "sm" }: { entry: StatusEntry | undefined; website: string; size?: "table" | "sm" | "lg" }) {
+  const table = size === "table"; // the column header already says "Terrain open"
   const s = entry?.status;
+  const big = size === "lg";
+  const text = big ? "text-sm" : "text-xs";
   if (!s) {
-    return entry?.needsGemini || entry?.error ? (
-      <a className="text-xs text-slate-500 underline" href={website} target="_blank" rel="noreferrer">resort report</a>
-    ) : (
-      <span className="text-xs text-slate-400">–</span>
+    return (
+      <span className={`${text} text-slate-500`}>
+        {table ? "" : "Terrain open: "}{entry?.needsGemini || entry?.error ? <a className="underline" href={website} target="_blank" rel="noreferrer">{table ? "resort report" : "see resort report"}</a> : "checking…"}
+      </span>
     );
   }
-  if (s.state === "not_yet_open") return <span className="text-xs">{s.openingDate ? `Opens ${fmtDate(s.openingDate)}` : "Not open yet"}</span>;
-  if (s.state === "season_over") return <span className="text-xs text-slate-500">Season over</span>;
-  const pct = pctOf(s);
+  const label = table ? "" : " terrain open";
+  if (s.state === "not_yet_open") return <span className={text}><b>0%{label}</b> · {s.openingDate ? `opens ${fmtDate(s.openingDate)}` : "not open yet"}</span>;
+  if (s.state === "season_over") return <span className={`${text} text-slate-500`}><b>0%{label}</b> · season over</span>;
+  const pct = s.terrainPct ?? null;
+  const why = s.trails ? `${s.trails.open} of ${s.trails.total} runs open` : "as reported by the resort";
   return (
-    <span className="text-xs">
-      {pct != null ? <b className="tabular-nums">{pct}%</b> : s.state === "open" ? "Open" : s.state === "closed" ? "Closed today" : "?"}
-      {s.lifts && <span className="text-slate-500"> · {s.lifts.open}/{s.lifts.total} lifts</span>}
+    <span className={`inline-flex items-center gap-x-1.5 whitespace-nowrap ${text}`} title={pct != null ? `${pct}% of terrain open (${why})` : undefined}>
+      {pct != null ? (
+        <>
+          <span className={`inline-block overflow-hidden rounded-full bg-slate-200 align-middle dark:bg-slate-800 ${big ? "h-2 w-20" : "h-1.5 w-10"}`} aria-hidden>
+            <span className="block h-full rounded-full bg-sky-600" style={{ width: `${pct}%`, minWidth: pct ? 3 : 0 }} />
+          </span>
+          <b className="tabular-nums">{pct}%</b>{label}
+        </>
+      ) : (
+        <span>{s.state === "open" ? "Open, terrain % not reported" : s.state === "closed" ? "Closed today" : "Terrain % not reported"}</span>
+      )}
+      {s.lifts && <span className="text-slate-500">· {s.lifts.open}/{s.lifts.total} lifts</span>}
     </span>
   );
 }
