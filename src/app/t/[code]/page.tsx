@@ -4,6 +4,7 @@ import { loadTrip } from "@/lib/trips";
 import { currentMember } from "@/lib/session";
 import { getResort } from "@/lib/resorts";
 import { getRadar } from "@/lib/weather";
+import { getStatuses } from "@/lib/status";
 import { fmtRange } from "@/lib/format";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { CopyButton } from "@/components/CopyButton";
@@ -71,7 +72,10 @@ export default async function TripPage({ params, searchParams }: { params: Promi
   // Polls may reference resorts that aren't candidates any more; fetch their outlook too.
   const pollResortIds = new Set(bundle.polls.flatMap((p) => p.options.map((o) => o.resortId).filter((x): x is string => !!x)));
   const radarResorts = [...resorts, ...[...pollResortIds].filter((id) => !trip.resortIds.includes(id)).map(getResort).filter((r) => !!r)];
-  const radar = tab === "plan" || tab === "polls" ? await getRadar(radarResorts) : { rows: [], error: null };
+  const [radar, statuses] = await Promise.all([
+    tab === "plan" || tab === "polls" ? getRadar(radarResorts) : { rows: [], error: null },
+    tab === "plan" ? getStatuses(trip.resortIds) : { byResort: {}, stale: [] },
+  ]);
 
   return (
     <div className="space-y-5">
@@ -105,7 +109,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
         ))}
       </nav>
 
-      {tab === "plan" && <Overview code={code} bundle={bundle} me={me} radar={radar} />}
+      {tab === "plan" && <Overview code={code} bundle={bundle} me={me} radar={radar} statuses={statuses} />}
       {tab === "polls" && <Polls code={code} bundle={bundle} me={me} radar={radar} />}
       {tab === "bookings" && <Bookings code={code} bundle={bundle} />}
       {tab === "travel" && <Travel code={code} bundle={bundle} me={me} />}
