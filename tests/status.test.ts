@@ -3,6 +3,8 @@ import { difficultyOf, parseVailFeed, summarizeVailFeed, liftOperating } from "@
 import { pageToContent, parseJsonLoose, toStatus } from "@/lib/status/gemini";
 import { tripOutlook } from "@/lib/status/outlook";
 import type { ResortStatus } from "@/lib/status/types";
+import { isOvernightReset } from "@/lib/status/history";
+import { getResort } from "@/lib/resorts";
 
 // Fixtures only exercise parsing. The app always reads the resorts' live pages.
 
@@ -84,5 +86,27 @@ describe("trip outlook", () => {
   it("flags trips after closing day", () => {
     const o = tripOutlook({ ...base, terrainPct: 100, closingDate: "2027-04-19" }, "2027-04-22", "2027-04-25", { now });
     expect(o.label).toBe("Season over");
+  });
+});
+
+describe("isOvernightReset", () => {
+  const alta = getResort("alta")!;
+  // Alta is at lon -111.6, so local time is UTC-7.
+  const morning = new Date("2026-12-13T15:00:00Z"); // 8 AM local
+  const noon = new Date("2026-12-13T19:00:00Z"); // noon local
+  const base = { resortId: "alta", method: "gemini" as const, sources: [] };
+  const prev: ResortStatus = { ...base, state: "open", lifts: { open: 4, total: 5 }, terrainPct: 70, checkedAt: new Date(morning.getTime() - 20 * 3_600_000).toISOString() };
+  const allClosed: ResortStatus = { ...base, state: "closed", lifts: { open: 0, total: 5 }, terrainPct: 0, checkedAt: morning.toISOString() };
+
+  it("keeps yesterday's reading when everything shows closed before the lifts open", () => {
+    expect(isOvernightReset(alta, allClosed, prev, morning)).toBe(true);
+  });
+  it("believes a closure later in the day, or with no recent open reading", () => {
+    expect(isOvernightReset(alta, allClosed, prev, noon)).toBe(false);
+    expect(isOvernightReset(alta, allClosed, { ...prev, checkedAt: new Date(morning.getTime() - 40 * 3_600_000).toISOString() }, morning)).toBe(false);
+    expect(isOvernightReset(alta, allClosed, null, morning)).toBe(false);
+  });
+  it("accepts a morning reading that has terrain open", () => {
+    expect(isOvernightReset(alta, { ...allClosed, state: "open", lifts: { open: 2, total: 5 }, terrainPct: 30 }, prev, morning)).toBe(false);
   });
 });

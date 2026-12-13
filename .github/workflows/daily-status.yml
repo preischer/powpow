@@ -4,7 +4,7 @@ name: Daily resort status
 
 on:
   schedule:
-    - cron: "30 15 * * *" # 15:30 UTC = 8:30 AM Mountain, after resorts post their morning reports
+    - cron: "30 18 * * *" # 18:30 UTC = 11:30 AM Mountain, once lifts are spinning (some resorts show all closed before opening)
   workflow_dispatch:
 
 permissions: {}

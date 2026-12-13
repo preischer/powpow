@@ -4,7 +4,7 @@ import { STATUS_SOURCES } from "./sources";
 import { fetchVailStatus } from "./vail";
 import { geminiConfigured, readPageWithGemini, searchWithGemini } from "./gemini";
 import type { ResortStatus } from "./types";
-import { recordDay } from "./history";
+import { isOvernightReset, recordDay } from "./history";
 
 export type { ResortStatus } from "./types";
 export { geminiConfigured } from "./gemini";
@@ -66,8 +66,15 @@ export async function refreshStatus(resortId: string): Promise<void> {
   if (!won) return;
   let doc: CacheDoc;
   try {
-    doc = { status: await readStatus(resort), error: null, checkedAt: Date.now(), refreshingAt: 0 };
-    await recordDay(resort, doc.status!).catch(() => {});
+    const next = await readStatus(resort);
+    const prev = ((await ref.get()).data() as CacheDoc | undefined)?.status;
+    if (isOvernightReset(resort, next, prev)) {
+      // Keep yesterday's numbers until the lifts start; check again in an hour.
+      await ref.set({ status: prev, error: null, checkedAt: Date.now() - (prev!.method === "feed" ? 0 : FRESH_MS.gemini - FRESH_MS.failed), refreshingAt: 0 });
+      return;
+    }
+    doc = { status: next, error: null, checkedAt: Date.now(), refreshingAt: 0 };
+    await recordDay(resort, next).catch(() => {});
   } catch (e) {
     const prev = (await ref.get()).data() as CacheDoc | undefined;
     // Keep the last good reading, but remember the failure so we don't retry every request.
