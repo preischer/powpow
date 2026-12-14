@@ -23,3 +23,8 @@ env:
   # - variable: GEMINI_API_KEY
   #   secret: gemini-api-key
   #   availability: [RUNTIME]
+  # Admin sign-in at /admin: the only way to spend Gemini calls (the "Refresh lift reports" button).
+  # Add POWPOW_ADMIN_PASSWORD (12+ characters) as a secret in the console like GEMINI_API_KEY, or here:
+  # - variable: POWPOW_ADMIN_PASSWORD
+  #   secret: powpow-admin-password
+  #   availability: [RUNTIME]

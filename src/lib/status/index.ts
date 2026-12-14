@@ -19,7 +19,7 @@ const LEASE_MS = 5 * 60_000;
 export interface StatusEntry {
   status: ResortStatus | null;
   error: string | null;
-  /** Gemini isn't set up and the resort has no structured feed. */
+  /** The resort has no structured feed and no Gemini reading yet (Gemini isn't set up, or the admin hasn't refreshed it). */
   needsGemini: boolean;
 }
 
@@ -37,10 +37,21 @@ function isFresh(d: CacheDoc | undefined) {
   return age < (d.status.method === "feed" ? FRESH_MS.feed : FRESH_MS.gemini);
 }
 
-export function canReadStatus(resortId: string) {
+/** Vail and POWDR resorts have free structured feeds; every other resort is read by Gemini, which costs money. */
+export function usesGemini(resortId: string) {
   const kind = STATUS_SOURCES[resortId]?.kind;
-  return kind === "vail" || kind === "powdr" || geminiConfigured();
+  return kind !== "vail" && kind !== "powdr";
 }
+
+export function canReadStatus(resortId: string) {
+  return !usesGemini(resortId) || geminiConfigured();
+}
+
+/** Only free feeds refresh on their own (page visits, the daily job). Gemini runs only when the admin asks for it. */
+const autoRefreshes = (resortId: string) => !usesGemini(resortId);
+
+/** Don't spend a second Gemini call on a resort read this recently, even when the admin asks again. */
+const MIN_FORCED_AGE_MS = 15 * 60_000;
 
 const hasNumbers = (s: ResortStatus) => s.terrainPct != null || !!s.lifts || !!s.trails;
 
@@ -62,14 +73,23 @@ export async function readStatus(resort: Resort): Promise<ResortStatus> {
   return searchWithGemini(resort);
 }
 
+export interface RefreshOptions {
+  /** Allow Gemini (paid) reads. Only the admin's refresh button sets this. */
+  allowGemini?: boolean;
+  /** Re-read even if the cached reading is still within its freshness window. */
+  force?: boolean;
+}
+
 /** Refresh one resort, unless another request is already doing it. */
-export async function refreshStatus(resortId: string): Promise<void> {
+export async function refreshStatus(resortId: string, opts: RefreshOptions = {}): Promise<void> {
   const resort = getResort(resortId);
   if (!resort || !canReadStatus(resortId)) return;
+  if (usesGemini(resortId) && !opts.allowGemini) return;
   const ref = getDb().collection(COLLECTION).doc(resortId);
   const won = await getDb().runTransaction(async (tx) => {
     const d = (await tx.get(ref)).data() as CacheDoc | undefined;
-    if (isFresh(d) || (d?.refreshingAt && Date.now() - d.refreshingAt < LEASE_MS)) return false;
+    const recent = opts.force ? !!d?.checkedAt && Date.now() - d.checkedAt < MIN_FORCED_AGE_MS : isFresh(d);
+    if (recent || (d?.refreshingAt && Date.now() - d.refreshingAt < LEASE_MS)) return false;
     tx.set(ref, { refreshingAt: Date.now() }, { merge: true });
     return true;
   });
@@ -106,14 +126,19 @@ export interface Statuses {
   stale: string[];
 }
 
-/** Refresh these resorts (a few at a time) and wait for them. Used by /api/status. */
+/** Refresh these resorts' free feeds (a few at a time) and wait for them. Used by /api/status; never calls Gemini. */
 export async function refreshStatuses(resortIds: string[]) {
-  await pool(resortIds.filter((id) => getResort(id)), 4, refreshStatus);
+  await pool(resortIds.filter((id) => getResort(id) && autoRefreshes(id)), 4, (id) => refreshStatus(id));
+}
+
+/** Re-read every Gemini resort now. Costs money: call only after checking the admin is signed in. */
+export async function refreshGeminiStatuses(resortIds: string[]) {
+  await pool(resortIds.filter((id) => getResort(id) && usesGemini(id)), 4, (id) => refreshStatus(id, { allowGemini: true, force: true }));
 }
 
 /**
- * Cached statuses for these resorts. Pages never wait on Gemini: they render what's cached,
- * then the browser asks /api/status to refresh stale ones and reloads the data.
+ * Cached statuses for these resorts. Pages render what's cached, then the browser asks /api/status
+ * to refresh stale free feeds and reloads the data. Gemini readings change only when the admin refreshes them.
  */
 export async function getStatuses(resortIds: string[]): Promise<Statuses> {
   const out: Record<string, StatusEntry> = {};
@@ -129,8 +154,8 @@ export async function getStatuses(resortIds: string[]): Promise<Statuses> {
   const stale: string[] = [];
   resortIds.forEach((id, i) => {
     const d = snaps[i]?.data() as CacheDoc | undefined;
-    out[id] = { status: d?.status ?? null, error: d?.error ?? null, needsGemini: !canReadStatus(id) };
-    if (canReadStatus(id) && !isFresh(d)) stale.push(id);
+    out[id] = { status: d?.status ?? null, error: d?.error ?? null, needsGemini: usesGemini(id) && (!canReadStatus(id) || !d?.status) };
+    if (autoRefreshes(id) && !isFresh(d)) stale.push(id);
   });
   return { byResort: out, stale };
 }

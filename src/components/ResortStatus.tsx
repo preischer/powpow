@@ -92,7 +92,7 @@ export function StatusPanel({ entry, website, outlook }: { entry: StatusEntry; w
       </div>
       {!s && entry.needsGemini && (
         <p className="muted text-sm">
-          This resort doesn&apos;t publish data we can read directly. Once a Gemini key is set up, powpow will summarize its report here. Meanwhile, see the{" "}
+          This resort doesn&apos;t publish data we can read directly. powpow summarizes its report with Gemini when lift reports are next refreshed. Meanwhile, see the{" "}
           <a className="underline" href={website} target="_blank" rel="noreferrer">resort&apos;s site</a>.
         </p>
       )}

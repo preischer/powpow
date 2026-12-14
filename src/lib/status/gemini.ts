@@ -10,6 +10,8 @@ import type { OpenState, ResortStatus } from "./types";
 export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash";
 const ENDPOINT = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 const MAX_PAGE_CHARS = 60_000;
+/** Extraction needs little reasoning; thinking tokens were most of the bill (~2.7k per call at the default). */
+const THINKING = { thinkingLevel: process.env.GEMINI_THINKING_LEVEL || "low" };
 
 export function geminiConfigured() {
   return Boolean(process.env.GEMINI_API_KEY);
@@ -160,7 +162,7 @@ export async function readPageWithGemini(resort: Resort, url: string): Promise<R
   if (content.length < 1200) return null;
   const reply = await callGemini({
     contents: [{ role: "user", parts: [{ text: `Today is ${today()} (UTC). Below is ${resort.name}'s (${resort.region}) official lift/terrain status page from ${url}. Extract how much of the resort is open.\n${RULES}\n\n${content}` }] }],
-    generationConfig: { temperature: 0, responseMimeType: "application/json", responseJsonSchema: { type: "object", properties: FIELDS, required: ["state"] } },
+    generationConfig: { temperature: 0, thinkingConfig: THINKING, responseMimeType: "application/json", responseJsonSchema: { type: "object", properties: FIELDS, required: ["state"] } },
   });
   const text = reply.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
   const status = toStatus(resort.id, parseJsonLoose(text), "gemini", [{ title: `${resort.name} status page`, url }]);
@@ -174,7 +176,7 @@ export async function searchWithGemini(resort: Resort): Promise<ResortStatus> {
   const reply = await callGemini({
     contents: [{ role: "user", parts: [{ text: `Today is ${today()} (UTC). Find the most recent official lift and terrain status for ${resort.name} ski resort (${resort.region}, ${resort.website}). Prefer the resort's own snow/mountain report published in the last 2 days. Reply with only a JSON object with these keys: ${Object.keys(FIELDS).join(", ")}.\n${RULES}\n- If you can't find a report from the last 3 days, set state to "unknown" and the counts to null.` }] }],
     tools: [{ google_search: {} }],
-    generationConfig: { temperature: 0 },
+    generationConfig: { temperature: 0, thinkingConfig: THINKING },
   });
   const cand = reply.candidates?.[0];
   const text = cand?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";

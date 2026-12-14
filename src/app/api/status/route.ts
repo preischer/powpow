@@ -6,7 +6,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /**
- * POST /api/status { ids: string[] } refreshes stale resort statuses and returns them.
+ * POST /api/status { ids: string[] } refreshes stale free-feed resort statuses (Vail, POWDR) and returns them.
+ * Never calls Gemini: that is the admin's refresh button at /admin.
  * Safe to call often: each resort is re-read at most once per freshness window (Firestore lease).
  */
 export async function POST(req: Request) {

@@ -1,5 +1,7 @@
 # Saves a daily "how much is open" reading for every resort, even on days nobody opens powpow,
 # so the season chart has no gaps. It asks the live site to refresh; the site reads the resorts.
+# /api/status only re-reads free feeds (Vail, POWDR). Gemini resorts are read only when the admin
+# presses "Refresh lift reports" at /admin, so this job never spends Gemini calls.
 name: Daily resort status
 
 on:
