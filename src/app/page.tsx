@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getRadar } from "@/lib/weather";
 import { getStatuses } from "@/lib/status";
-import { OpenBadge } from "@/components/ResortStatus";
+import { NewSnow, OpenBadge } from "@/components/ResortStatus";
+import { freshReportedSnow } from "@/lib/status/outlook";
 import { StatusRefresher } from "@/components/StatusRefresher";
 import { PASS_LABEL, Pass, RESORTS } from "@/lib/resorts";
 import { SnowBars } from "@/components/SnowBars";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 const SORTS = {
   next7: { label: "Next 7 days", key: "next7dIn" },
   next72: { label: "Next 72 h", key: "next72hIn" },
-  past72: { label: "Last 72 h", key: "past72hIn" },
+  past72: { label: "New snow", key: "past72hIn" },
   next16: { label: "16 days", key: "next16dIn" },
 } as const;
 
@@ -22,9 +23,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const pass = (sp.pass && sp.pass in PASS_LABEL ? sp.pass : "") as Pass | "";
   const sort = (sp.sort && sp.sort in SORTS ? sp.sort : "next7") as keyof typeof SORTS;
   const [{ rows, error }, statuses] = await Promise.all([getRadar(), getStatuses(RESORTS.map((r) => r.id))]);
+  // "New snow" sorts by what the resort measured in the last 24 h, else the model's last 72 h.
+  const sortValue = (r: (typeof rows)[number]) =>
+    sort === "past72" ? freshReportedSnow(statuses.byResort[r.resort.id]?.status)?.h24In ?? r.summary?.past72hIn ?? -1 : r.summary?.[SORTS[sort].key] ?? -1;
   const filtered = rows
     .filter((r) => !pass || r.resort.passes.includes(pass))
-    .sort((a, b) => (b.summary?.[SORTS[sort].key] ?? -1) - (a.summary?.[SORTS[sort].key] ?? -1));
+    .sort((a, b) => sortValue(b) - sortValue(a));
 
   const qs = (p: Record<string, string>) => {
     const u = new URLSearchParams({ ...(pass ? { pass } : {}), ...(sort !== "next7" ? { sort } : {}), ...p });
@@ -64,7 +68,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
           <thead className="border-b border-slate-200 text-left text-xs text-slate-500 dark:border-slate-800">
             <tr>
               <th className="px-4 py-2 font-medium">Resort</th>
-              <th className="px-2 py-2 text-right font-medium">Last 72h</th>
+              <th className="px-2 py-2 text-right font-medium" title="Measured by the resort in the last 24 hours (7 days beneath)">New snow</th>
               <th className="px-2 py-2 text-right font-medium">Next 72h</th>
               <th className="px-2 py-2 text-right font-medium">Next 7d</th>
               <th className="w-56 px-4 py-2 font-medium">Daily snowfall (3 past · 16 ahead)</th>
@@ -85,7 +89,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
                     {resort.passes.length > 0 && " · " + resort.passes.map((p) => PASS_LABEL[p]).join(", ")}
                   </div>
                 </td>
-                <td className="px-2 py-2 text-right tabular-nums text-slate-500">{inches(summary?.past72hIn)}</td>
+                <td className="px-2 py-2 text-right"><NewSnow entry={statuses.byResort[resort.id]} modelPast72In={summary?.past72hIn} /></td>
                 <td className="px-2 py-2 text-right tabular-nums">{inches(summary?.next72hIn)}</td>
                 <td className="px-2 py-2 text-right text-base font-semibold tabular-nums">{inches(summary?.next7dIn)}</td>
                 <td className="px-4 py-2">{forecast ? <SnowBars days={forecast.days} height={32} minScaleIn={8} /> : <span className="text-xs text-slate-400">unavailable</span>}</td>
@@ -103,7 +107,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
       </div>
       <p className="text-xs text-slate-500">
         <StatusRefresher ids={statuses.stale} />{" "}
-        Snowfall is the Open-Meteo &ldquo;best match&rdquo; model blend at each resort&apos;s mid-mountain elevation, refreshed every 30 minutes. Open a resort for the official NWS forecast, measured SNOTEL snowpack and its lift report. &ldquo;Terrain open&rdquo; comes from each resort&apos;s own report (read directly, or summarized by Gemini).
+        &ldquo;New snow&rdquo; is what each resort measured in its latest snow report; where a resort doesn&apos;t publish one we show the model&apos;s last 72 hours instead. Forecasts are the Open-Meteo &ldquo;best match&rdquo; model blend at each resort&apos;s mid-mountain elevation, refreshed every 30 minutes; models tend to come in under what resorts measure in big mountain storms. Open a resort for the official NWS forecast, measured SNOTEL snowpack and its lift report. &ldquo;Terrain open&rdquo; comes from each resort&apos;s own report (read directly, or summarized by Gemini).
       </p>
     </div>
   );

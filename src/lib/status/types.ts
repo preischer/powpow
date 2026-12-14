@@ -26,6 +26,14 @@ export interface AreaCount extends Count {
   name: string;
 }
 
+/** New snow as the resort reports it (measured at its snow stake), inches. */
+export interface ReportedSnow {
+  h24In?: number | null;
+  h48In?: number | null;
+  d7In?: number | null;
+  seasonIn?: number | null;
+}
+
 /** What we know about how much of a resort is open, from the resort's own published data. */
 export interface ResortStatus {
   resortId: string;
@@ -35,6 +43,8 @@ export interface ResortStatus {
   /** Percent of terrain open, when the resort reports it (or trails open / total). */
   terrainPct?: number | null;
   baseDepthIn?: number | null;
+  /** New snow from the resort's own snow report. */
+  snow?: ReportedSnow | null;
   /** ISO dates (YYYY-MM-DD) for this season, when published. */
   openingDate?: string | null;
   closingDate?: string | null;

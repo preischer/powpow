@@ -47,6 +47,10 @@ const FIELDS = {
   trailsTotal: { type: ["integer", "null"] },
   terrainPct: { type: ["number", "null"], description: "Percent of terrain open, if stated or computable from acres" },
   baseDepthIn: { type: ["number", "null"], description: "Base depth in inches (convert cm)" },
+  snow24hIn: { type: ["number", "null"], description: "New snow in the last 24 hours (or overnight), inches, as the resort reports it" },
+  snow48hIn: { type: ["number", "null"], description: "New snow in the last 48 hours, inches, if reported" },
+  snow7dIn: { type: ["number", "null"], description: "New snow in the last 7 days, inches, if reported" },
+  seasonSnowIn: { type: ["number", "null"], description: "Season-to-date snowfall, inches, if reported" },
   openingDate: { type: ["string", "null"], description: "This season's opening date YYYY-MM-DD, if stated" },
   closingDate: { type: ["string", "null"], description: "This season's planned closing date YYYY-MM-DD, if stated" },
   reportedAt: { type: ["string", "null"], description: "When the report was published, ISO 8601, if stated" },
@@ -60,7 +64,7 @@ const FIELDS = {
 
 const RULES = `Rules:
 - Use only facts stated in the source. Use null for anything not stated. Never guess numbers.
-- Count lifts that are open, on hold or scheduled to run today as open. Ignore summer-only lifts, scenic rides, magic carpets only if the source separates them.
+- Count lifts that are open, on hold or scheduled to run today as open. Outside operating hours many resorts show every lift and run as closed; if the report shows the resort operating today or this season, count what is scheduled or ran today, and do not call the resort "closed" just because it is night. Ignore summer-only lifts, scenic rides, magic carpets only if the source separates them.
 - "not_yet_open" if the season hasn't started; "season_over" if it has ended; "closed" if closed today mid-season.
 - Convert centimetres to inches.`;
 
@@ -97,6 +101,12 @@ const count = (open: unknown, total: unknown) => {
   return o != null && t != null && t > 0 && o <= t ? { open: Math.round(o), total: Math.round(t) } : null;
 };
 
+function reportedSnow(x: Extracted) {
+  const cap = (v: unknown, max: number) => { const n = num(v); return n != null && n <= max ? Math.round(n * 10) / 10 : null; };
+  const snow = { h24In: cap(x.snow24hIn, 80), h48In: cap(x.snow48hIn, 120), d7In: cap(x.snow7dIn, 250), seasonIn: cap(x.seasonSnowIn, 1500) };
+  return Object.values(snow).some((v) => v != null) ? snow : null;
+}
+
 /** Turn Gemini's JSON into a ResortStatus, dropping anything malformed or impossible. */
 export function toStatus(resortId: string, x: Extracted, method: ResortStatus["method"], sources: ResortStatus["sources"]): ResortStatus {
   const states: OpenState[] = ["open", "closed", "not_yet_open", "season_over", "unknown"];
@@ -111,6 +121,7 @@ export function toStatus(resortId: string, x: Extracted, method: ResortStatus["m
     trails,
     terrainPct: terrainPct != null ? Math.round(terrainPct) : null,
     baseDepthIn: num(x.baseDepthIn),
+    snow: reportedSnow(x),
     openingDate: isoDate(x.openingDate),
     closingDate: isoDate(x.closingDate),
     reportedAt: typeof x.reportedAt === "string" ? x.reportedAt : null,
@@ -154,7 +165,7 @@ export async function readPageWithGemini(resort: Resort, url: string): Promise<R
   const text = reply.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
   const status = toStatus(resort.id, parseJsonLoose(text), "gemini", [{ title: `${resort.name} status page`, url }]);
   // A page that yields nothing useful is treated like no page, so search can try.
-  const useful = status.lifts || status.trails || status.terrainPct != null || status.openingDate || status.state !== "unknown";
+  const useful = status.lifts || status.trails || status.terrainPct != null || status.snow || status.openingDate || status.state !== "unknown";
   return useful ? status : null;
 }
 

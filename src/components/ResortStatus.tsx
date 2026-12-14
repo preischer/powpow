@@ -1,7 +1,8 @@
 import type { StatusEntry } from "@/lib/status";
 import type { ResortStatus } from "@/lib/status/types";
 import type { Outlook } from "@/lib/status/outlook";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, inches } from "@/lib/format";
+import { freshReportedSnow } from "@/lib/status/outlook";
 
 
 /**
@@ -121,5 +122,44 @@ export function StatusPanel({ entry, website, outlook }: { entry: StatusEntry; w
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * New snow as the resort measured it (24 h, with 7 days beneath), falling back to the weather
+ * model's last 72 h, labelled as such. Models usually come in well under what resorts measure.
+ */
+export function NewSnow({ entry, modelPast72In, layout = "cell" }: { entry: StatusEntry | undefined; modelPast72In: number | null | undefined; layout?: "cell" | "inline" }) {
+  const snow = freshReportedSnow(entry?.status);
+  const h24 = snow?.h24In;
+  const d7 = snow?.d7In;
+  if (snow && (h24 != null || d7 != null)) {
+    if (layout === "inline") {
+      return (
+        <span title="Measured by the resort">
+          <span className="text-slate-500">new</span> <b className="tabular-nums">{h24 != null ? inches(h24) : "–"}</b>
+          {d7 != null && <span className="text-slate-500"> · 7d <b className="tabular-nums text-inherit">{inches(d7)}</b></span>}
+        </span>
+      );
+    }
+    return (
+      <span className="block text-right" title="Measured by the resort">
+        <span className="font-medium tabular-nums">{h24 != null ? inches(h24) : "–"}</span>
+        {d7 != null && <span className="block text-[11px] text-slate-500 tabular-nums">7d {inches(d7)}</span>}
+      </span>
+    );
+  }
+  if (layout === "inline") {
+    return (
+      <span title="Weather model estimate, not measured">
+        <span className="text-slate-500">model 72h</span> <b className="tabular-nums">{inches(modelPast72In)}</b>
+      </span>
+    );
+  }
+  return (
+    <span className="block text-right text-slate-500" title="Weather model estimate, not measured">
+      <span className="tabular-nums">{inches(modelPast72In)}</span>
+      <span className="block text-[11px]">model 72h</span>
+    </span>
   );
 }

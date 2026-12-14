@@ -1,5 +1,5 @@
 import { SourceError, USER_AGENT } from "../weather/http";
-import type { AreaCount, Difficulty, LiftInfo, ResortStatus, Run } from "./types";
+import type { AreaCount, Difficulty, LiftInfo, ReportedSnow, ResortStatus, Run } from "./types";
 
 interface VailFeed {
   Date?: string;
@@ -89,7 +89,45 @@ export function summarizeVailFeed(resortId: string, url: string, feed: VailFeed)
   };
 }
 
+/** Vail Resorts snow report pages embed `FR.snowReportData` with the resort's measured new snow. */
+export function parseVailSnowReport(html: string): { snow: ReportedSnow | null; baseDepthIn: number | null } {
+  const at = html.indexOf("FR.snowReportData");
+  if (at < 0) return { snow: null, baseDepthIn: null };
+  const start = html.indexOf("{", at);
+  let depth = 0, end = -1;
+  for (let i = start; i < html.length; i++) {
+    if (html[i] === "{") depth++;
+    else if (html[i] === "}" && --depth === 0) { end = i; break; }
+  }
+  if (start < 0 || end < 0) return { snow: null, baseDepthIn: null };
+  let d: Record<string, { Inches?: string } | string>;
+  try { d = JSON.parse(html.slice(start, end + 1)); } catch { return { snow: null, baseDepthIn: null }; }
+  const inch = (k: string) => {
+    const v = d[k];
+    const n = typeof v === "object" && v ? Number(v.Inches) : NaN;
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+  const snow = { h24In: inch("TwentyFourHourSnowfall"), h48In: inch("FortyEightHourSnowfall"), d7In: inch("SevenDaySnowfall"), seasonIn: inch("CurrentSeason") };
+  return { snow: Object.values(snow).some((v) => v != null) ? snow : null, baseDepthIn: inch("BaseDepth") };
+}
+
+/** The snow report sits next to the terrain page on every Vail Resorts site. */
+export function vailSnowReportUrl(terrainUrl: string) {
+  return terrainUrl.replace(/terrain-and-lift-status\.aspx$/, "snow-and-weather-report.aspx");
+}
+
+async function fetchVailSnow(url: string) {
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(20_000), cache: "no-store" });
+    return res.ok ? parseVailSnowReport(await res.text()) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchVailStatus(resortId: string, url: string): Promise<ResortStatus> {
+  const snowUrl = vailSnowReportUrl(url);
+  const snowReport = snowUrl !== url ? fetchVailSnow(snowUrl) : Promise.resolve(null);
   let res: Response;
   try {
     res = await fetch(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(20_000), cache: "no-store" });
@@ -97,5 +135,12 @@ export async function fetchVailStatus(resortId: string, url: string): Promise<Re
     throw new SourceError("Resort status", `request failed (${(e as Error).message})`);
   }
   if (!res.ok) throw new SourceError("Resort status", `HTTP ${res.status}`);
-  return summarizeVailFeed(resortId, url, parseVailFeed(await res.text()));
+  const status = summarizeVailFeed(resortId, url, parseVailFeed(await res.text()));
+  const snow = await snowReport;
+  if (snow?.snow) {
+    status.snow = snow.snow;
+    status.baseDepthIn ??= snow.baseDepthIn;
+    status.sources.push({ title: "Resort snow report", url: snowUrl });
+  }
+  return status;
 }

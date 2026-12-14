@@ -1,17 +1,18 @@
 /**
  * Where each resort publishes lift/terrain status.
  * - vail: Vail Resorts terrain pages embed `FR.TerrainStatusFeed` JSON (exact lift + trail status).
+ * - powdr: POWDR resorts' "agent-friendly" Markdown tables (lifts, trails, snow report).
  * - page: the resort's own status page or text report, read by Gemini.
  * Resorts not listed (or whose page is blocked / rendered only in the browser) fall back to Gemini with Google Search.
  */
-export type StatusSource = { kind: "vail"; url: string } | { kind: "page"; url: string };
+export type StatusSource = { kind: "vail"; url: string } | { kind: "powdr"; api: string } | { kind: "page"; url: string };
 
 export const STATUS_SOURCES: Record<string, StatusSource> = {
   vail: { kind: "vail", url: "https://www.vail.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx" },
   breckenridge: { kind: "vail", url: "https://www.breckenridge.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx" },
-  // POWDR publishes a plain-text report meant for programs ("agent-friendly").
-  "mt-bachelor": { kind: "page", url: "https://api.mtbachelor.com/api/v1/dor/agent-friendly/snow-reports" },
-  snowbird: { kind: "page", url: "https://api.snowbird.com/api/v1/dor/agent-friendly/snow-reports" },
+  // POWDR publishes Markdown meant for programs ("agent-friendly").
+  "mt-bachelor": { kind: "powdr", api: "https://api.mtbachelor.com" },
+  snowbird: { kind: "powdr", api: "https://api.snowbird.com" },
   loveland: { kind: "page", url: "https://skiloveland.com/trail-lift-report/" },
   alta: { kind: "page", url: "https://www.alta.com/lift-terrain-status" },
   snowbasin: { kind: "page", url: "https://www.snowbasin.com/the-mountain/mountain-report/" },

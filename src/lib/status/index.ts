@@ -2,6 +2,7 @@ import { getDb } from "../db";
 import { getResort, type Resort } from "../resorts";
 import { STATUS_SOURCES } from "./sources";
 import { fetchVailStatus } from "./vail";
+import { fetchPowdrStatus } from "./powdr";
 import { geminiConfigured, readPageWithGemini, searchWithGemini } from "./gemini";
 import type { ResortStatus } from "./types";
 import { isOvernightReset, recordDay } from "./history";
@@ -37,17 +38,26 @@ function isFresh(d: CacheDoc | undefined) {
 }
 
 export function canReadStatus(resortId: string) {
-  return STATUS_SOURCES[resortId]?.kind === "vail" || geminiConfigured();
+  const kind = STATUS_SOURCES[resortId]?.kind;
+  return kind === "vail" || kind === "powdr" || geminiConfigured();
 }
+
+const hasNumbers = (s: ResortStatus) => s.terrainPct != null || !!s.lifts || !!s.trails;
 
 /** Read the resort's status from its source right now (no cache). */
 export async function readStatus(resort: Resort): Promise<ResortStatus> {
   const src = STATUS_SOURCES[resort.id];
   if (src?.kind === "vail") return fetchVailStatus(resort.id, src.url);
+  if (src?.kind === "powdr") return fetchPowdrStatus(resort.id, src.api);
   if (!geminiConfigured()) throw new Error("GEMINI_API_KEY is not set");
   if (src?.kind === "page") {
     const fromPage = await readPageWithGemini(resort, src.url);
+    if (fromPage && hasNumbers(fromPage)) return fromPage;
+    // The page said little (often it fills in its numbers in the browser): see if the web has more.
+    const fromSearch = await searchWithGemini(resort).catch(() => null);
+    if (fromSearch && hasNumbers(fromSearch)) return { ...fromSearch, snow: fromSearch.snow ?? fromPage?.snow ?? null };
     if (fromPage) return fromPage;
+    if (fromSearch) return fromSearch;
   }
   return searchWithGemini(resort);
 }

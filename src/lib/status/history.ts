@@ -24,15 +24,18 @@ export function localHour(resort: Resort, at = new Date()) {
 /**
  * Some resorts (Alta, for one) mark every lift closed overnight and flip them open as they
  * start spinning. A reading before 10 AM local that says nothing is open, when the last
- * reading from the past day had terrain open, is that overnight reset, not a closure.
+ * reading from the past day had terrain open, is that overnight reset, not a closure. Same after
+ * 4 PM, when lifts stop for the night.
  */
 export function isOvernightReset(resort: Resort, next: ResortStatus, prev: ResortStatus | null | undefined, now = new Date()) {
-  if (!prev || localHour(resort, now) >= 10) return false;
+  const hour = localHour(resort, now);
+  if (!prev || (hour >= 10 && hour < 16)) return false;
   if (now.getTime() - Date.parse(prev.checkedAt) > 30 * 3_600_000) return false;
   const nextPct = pctOf(next);
   const prevPct = pctOf(prev);
   const nextNone = (next.lifts?.open ?? 0) === 0 && (nextPct ?? 0) === 0;
-  return nextNone && (prevPct ?? 0) > 0 && next.state !== "season_over";
+  const prevOpen = (prevPct ?? 0) > 0 || prev.state === "open";
+  return nextNone && prevOpen && next.state !== "season_over";
 }
 
 export function pctOf(s: ResortStatus): number | null {
