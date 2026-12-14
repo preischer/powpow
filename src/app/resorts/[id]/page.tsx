@@ -7,6 +7,7 @@ import { SourceError } from "@/components/SourceNote";
 import { fmtDate, fmtDateTime, inches } from "@/lib/format";
 import { getStatuses } from "@/lib/status";
 import { OpenBadge, StatusPanel } from "@/components/ResortStatus";
+import { freshReportedSnow } from "@/lib/status/outlook";
 import { StatusRefresher } from "@/components/StatusRefresher";
 import { Breakdown, RunMap } from "@/components/TerrainViz";
 import { SeasonChart } from "@/components/SeasonChart";
@@ -37,6 +38,7 @@ export default async function ResortPage({ params }: { params: Promise<{ id: str
   const model = c.model.ok ? c.model.data : null;
   const nws = c.nws?.ok ? c.nws.data : null;
   const sno = c.snotel?.ok ? c.snotel.data : null;
+  const reported = freshReportedSnow(statusEntry.status);
   const nwsSnow = new Map(nws?.snowByDate.map((d) => [d.date, d.snowIn]) ?? []);
 
   return (
@@ -58,7 +60,11 @@ export default async function ResortPage({ params }: { params: Promise<{ id: str
       {!c.model.ok && <SourceError source="Open-Meteo forecast" error={c.model.error} />}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Model snow, last 72 h" value={inches(c.summary?.past72hIn)} />
+        {reported ? (
+          <Stat label="New snow, resort report" value={inches(reported.h24In)} sub={[reported.h48In != null && `48h ${inches(reported.h48In)}`, reported.d7In != null && `7 days ${inches(reported.d7In)}`, `model said ${inches(c.summary?.past72hIn)} in 72h`].filter(Boolean).join(" · ")} />
+        ) : (
+          <Stat label="Model snow, last 72 h" value={inches(c.summary?.past72hIn)} />
+        )}
         <Stat label="Model snow, next 72 h" value={inches(c.summary?.next72hIn)} />
         <Stat label="Model snow, next 7 days" value={inches(c.summary?.next7dIn)} sub={c.summary?.bestDay ? `Biggest: ${fmtDate(c.summary.bestDay.date)} (${inches(c.summary.bestDay.snowIn)})` : undefined} />
         {sno ? (

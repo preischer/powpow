@@ -8,7 +8,7 @@ import { SnowBars } from "@/components/SnowBars";
 import { SourceError } from "@/components/SourceNote";
 import type { Statuses } from "@/lib/status";
 import { tripOutlook } from "@/lib/status/outlook";
-import { OpenBadge, OutlookChip } from "@/components/ResortStatus";
+import { NewSnow, OpenBadge, OutlookChip } from "@/components/ResortStatus";
 import { StatusRefresher } from "@/components/StatusRefresher";
 import { goNoGoAction, setResortsAction, updateTripAction } from "./actions";
 import { Deadline, Hidden, Section, nameOf } from "./ui";
@@ -50,7 +50,7 @@ export function Overview({ code, bundle, me, radar, statuses }: { code: string; 
                 <div className="mt-1 flex gap-4 text-sm">
                   <span><span className="text-slate-500">72h</span> <b className="tabular-nums">{inches(summary?.next72hIn)}</b></span>
                   <span><span className="text-slate-500">7d</span> <b className="tabular-nums">{inches(summary?.next7dIn)}</b></span>
-                  <span><span className="text-slate-500">fell 72h</span> <b className="tabular-nums">{inches(summary?.past72hIn)}</b></span>
+                  <NewSnow entry={statuses.byResort[resort.id]} modelPast72In={summary?.past72hIn} layout="inline" />
                 </div>
                 <div className="mt-2">{forecast && <SnowBars days={forecast.days} height={36} minScaleIn={8} />}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">

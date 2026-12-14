@@ -64,3 +64,10 @@ export function tripOutlook(s: ResortStatus | null | undefined, start: string | 
       : `Trip is ${until} days out; terrain depends on snow from here. We'll update as it gets closer.`,
   };
 }
+
+/** The resort's own new-snow numbers, if the reading is recent enough to still mean "last 24 hours". */
+export function freshReportedSnow(s: ResortStatus | null | undefined, now = Date.now()) {
+  if (!s?.snow) return null;
+  const at = Date.parse(s.reportedAt ?? "") || Date.parse(s.checkedAt);
+  return Number.isFinite(at) && now - at < 36 * 3_600_000 ? s.snow : null;
+}

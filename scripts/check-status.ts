@@ -21,6 +21,7 @@ async function main() {
         s.trails && `trails ${s.trails.open}/${s.trails.total}`,
         s.terrainPct != null && `${s.terrainPct}% terrain`,
         s.baseDepthIn != null && `base ${s.baseDepthIn}"`,
+        s.snow && `new ${s.snow.h24In ?? "–"}"/24h ${s.snow.d7In ?? "–"}"/7d`,
         s.openingDate && `opens ${s.openingDate}`,
         s.closingDate && `closes ${s.closingDate}`,
       ].filter(Boolean);
