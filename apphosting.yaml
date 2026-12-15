@@ -1,0 +1,30 @@
+# Firebase App Hosting settings: https://firebase.google.com/docs/app-hosting/configure
+runConfig:
+  minInstances: 0
+  maxInstances: 2
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 512
+
+env:
+  # Sent to NWS / SNOTEL / Open-Meteo, which ask apps to identify themselves.
+  - variable: POWPOW_USER_AGENT
+    value: powpow-ski-trip-planner (github.com/preischer/powpow)
+    availability: [RUNTIME]
+  # Optional paid Open-Meteo key, stored in Cloud Secret Manager, never in this repo:
+  #   npx firebase apphosting:secrets:set open-meteo-api-key
+  # then uncomment:
+  # - variable: OPEN_METEO_API_KEY
+  #   secret: open-meteo-api-key
+  #   availability: [RUNTIME]
+  # Gemini reads resort lift/terrain reports for resorts without a structured feed.
+  # Add GEMINI_API_KEY as a secret in the console (App Hosting > powpow > Settings > Environment),
+  # or here once the secret exists in Secret Manager:
+  # - variable: GEMINI_API_KEY
+  #   secret: gemini-api-key
+  #   availability: [RUNTIME]
+  # Admin sign-in at /admin: the only way to spend Gemini calls (the "Refresh lift reports" button).
+  # Add POWPOW_ADMIN_PASSWORD (12+ characters) as a secret in the console like GEMINI_API_KEY, or here:
+  # - variable: POWPOW_ADMIN_PASSWORD
+  #   secret: powpow-admin-password
+  #   availability: [RUNTIME]

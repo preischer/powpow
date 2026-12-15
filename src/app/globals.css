@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+/*
+ * powpow "mountain town" theme: saddle leather, rust, parchment and pine.
+ * The slate and sky scales are re-pointed at warm leather and rust tones, so every
+ * component picks up the palette without per-file color changes.
+ */
+@theme {
+  --color-white: #fffaf0;
+
+  --color-slate-50: #f6efe3;
+  --color-slate-100: #ede2cf;
+  --color-slate-200: #dccbb0;
+  --color-slate-300: #c4ad8a;
+  --color-slate-400: #a08766;
+  --color-slate-500: #7f6a50;
+  --color-slate-600: #64523d;
+  --color-slate-700: #4b3d2e;
+  --color-slate-800: #352b21;
+  --color-slate-900: #261e17;
+  --color-slate-950: #17120d;
+
+  --color-sky-50: #fbf1ea;
+  --color-sky-100: #f5dccb;
+  --color-sky-200: #ebb89a;
+  --color-sky-300: #de8f66;
+  --color-sky-400: #cc6a3e;
+  --color-sky-500: #b4532a;
+  --color-sky-600: #9c3f1e;
+  --color-sky-700: #7f3218;
+  --color-sky-800: #642816;
+  --color-sky-900: #4a1f12;
+  --color-sky-950: #2c110a;
+
+  --color-pine-600: #3f5a45;
+  --color-pine-700: #31473a;
+  --color-brass-400: #d9a441;
+  --color-brass-500: #c8962e;
+
+  --font-western: "Rye", "Rockwell", Georgia, serif;
+  --font-slab: "Zilla Slab", "Rockwell", Georgia, serif;
+}
+
+:root {
+  --background: #f3ead9;
+  --foreground: #261e17;
+  --card: #fbf6ec;
+  --stamp: #352b21;
+  /* Chart roles: one cold "glacier denim" hue for snow, validated against the card surface */
+  --series-1: #2f6aa8;
+  --series-1-past: #a9c3de;
+  --baseline: #c4ad8a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #17120d;
+    --foreground: #efe3cf;
+    --card: #241c15;
+    --stamp: #000000;
+    --series-1: #5b93d1;
+    --series-1-past: #2e4a6b;
+    --baseline: #4b3d2e;
+  }
+}
+
+body {
+  background-color: var(--background);
+  background-image: radial-gradient(rgba(53, 43, 33, 0.06) 1px, transparent 1px);
+  background-size: 4px 4px;
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+h1 {
+  font-family: var(--font-western);
+  font-weight: 400 !important;
+  letter-spacing: 0.01em !important;
+}
+
+h2,
+h3,
+th,
+label.label,
+.label,
+nav a {
+  font-family: var(--font-slab);
+}
+
+@layer components {
+  .card {
+    @apply rounded-md border-2 border-slate-800 p-4 dark:border-slate-700;
+    background: var(--card);
+    box-shadow: 4px 4px 0 var(--stamp);
+  }
+  .input {
+    @apply w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-sky-600 focus:ring-1 focus:ring-sky-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100;
+  }
+  .label {
+    @apply mb-1 block text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-400;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1 rounded border-2 border-slate-900 bg-sky-600 px-3 py-1.5 text-sm font-bold tracking-wide text-white uppercase hover:bg-sky-700 active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-50;
+    font-family: var(--font-slab);
+    box-shadow: 2px 2px 0 var(--stamp);
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-1 rounded border-2 border-slate-800 bg-white px-3 py-1.5 text-sm font-bold tracking-wide text-slate-800 uppercase hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700;
+    font-family: var(--font-slab);
+  }
+  .btn-ghost {
+    @apply inline-flex items-center rounded px-2 py-1 text-xs font-semibold text-sky-700 hover:bg-slate-100 hover:text-sky-900 dark:text-sky-300 dark:hover:bg-slate-800;
+  }
+  .chip {
+    @apply inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300;
+  }
+  .h2 {
+    @apply text-xl font-bold tracking-wide text-slate-900 uppercase dark:text-slate-100;
+    font-family: var(--font-slab);
+  }
+  .muted {
+    @apply text-sm text-slate-500 dark:text-slate-400;
+  }
+  /* Twisted-rope divider */
+  .rope {
+    height: 6px;
+    background: repeating-linear-gradient(135deg, #c8962e 0 4px, #8a6420 4px 8px);
+  }
+}
